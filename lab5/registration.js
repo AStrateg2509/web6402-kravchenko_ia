@@ -23,6 +23,23 @@ const button = form.querySelector('button');
 const fields = Array.from(form.querySelectorAll('input, select'));
 form.noValidate = true;
 
+const meetingSelect = form.elements.meeting;
+function refreshMeetingChoices() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  const today = `${now.getFullYear()}-${month}-${day}`;
+  for (const option of Array.from(meetingSelect.options)) {
+    if (option.value && option.value < today) option.remove();
+  }
+  if (meetingSelect.options.length === 1) {
+    meetingSelect.options[0].textContent = 'Пока нет встреч для записи';
+  }
+}
+
+refreshMeetingChoices();
+meetingSelect.addEventListener('focus', refreshMeetingChoices);
+
 function fieldError(field) {
   switch (field.name) {
     case 'name':
@@ -31,6 +48,7 @@ function fieldError(field) {
       if (field.validity.valueMissing) return 'Введите электронную почту.';
       return field.validity.typeMismatch ? 'Введите адрес в формате name@example.org.' : '';
     case 'meeting':
+      if (field.options.length === 1) return 'Запись откроется, когда появятся новые встречи.';
       return field.value ? '' : 'Выберите встречу из списка.';
     case 'accepted':
       return field.checked ? '' : 'Для записи подтвердите согласие с правилами.';
@@ -57,6 +75,7 @@ for (const field of fields) {
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (button.disabled) return;
+  refreshMeetingChoices();
   const invalid = fields.filter(field => !validateField(field));
   if (invalid.length) {
     statusMessage.textContent = '';
