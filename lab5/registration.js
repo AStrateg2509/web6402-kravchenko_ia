@@ -20,9 +20,49 @@ const form = document.querySelector('.registration');
 const statusMessage = form.querySelector('[role="status"]');
 const button = form.querySelector('button');
 
+const fields = Array.from(form.querySelectorAll('input, select'));
+form.noValidate = true;
+
+function fieldError(field) {
+  switch (field.name) {
+    case 'name':
+      return field.value.trim() ? '' : 'Введите имя участника.';
+    case 'email':
+      if (field.validity.valueMissing) return 'Введите электронную почту.';
+      return field.validity.typeMismatch ? 'Введите адрес в формате name@example.org.' : '';
+    case 'meeting':
+      return field.value ? '' : 'Выберите встречу из списка.';
+    case 'accepted':
+      return field.checked ? '' : 'Для записи подтвердите согласие с правилами.';
+  }
+}
+
+function validateField(field) {
+  const error = fieldError(field);
+  const hint = document.getElementById(field.getAttribute('aria-describedby'));
+  hint.textContent = error;
+  if (error) field.setAttribute('aria-invalid', 'true');
+  else field.removeAttribute('aria-invalid');
+  return !error;
+}
+
+for (const field of fields) {
+  const eventType = field.matches('select, [type="checkbox"]') ? 'change' : 'input';
+  field.addEventListener(eventType, () => {
+    statusMessage.textContent = '';
+    validateField(field);
+  });
+}
+
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (button.disabled) return;
+  const invalid = fields.filter(field => !validateField(field));
+  if (invalid.length) {
+    statusMessage.textContent = '';
+    invalid[0].focus();
+    return;
+  }
   const registration = new Registration(new FormData(form));
   registration.printSummary();
   button.disabled = true;
@@ -33,11 +73,19 @@ form.addEventListener('submit', async event => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(registration)
     });
+    if (!response.ok) throw new Error('Ошибка HTTP ' + response.status);
     const result = await response.json();
+    if (typeof result.message !== 'string' || !result.message.trim()) {
+      throw new Error('Нет подтверждения заявки.');
+    }
+    form.reset();
+    fields.forEach(field => {
+      field.removeAttribute('aria-invalid');
+      document.getElementById(field.getAttribute('aria-describedby')).textContent = '';
+    });
     statusMessage.textContent = result.message;
-    if (response.ok) form.reset();
   } catch {
-    statusMessage.textContent = 'Сервер недоступен. Повторите отправку.';
+    statusMessage.textContent = 'Не удалось отправить заявку. Проверьте соединение и повторите.';
   } finally {
     button.disabled = false;
   }

@@ -79,3 +79,6 @@ footer { border-top: 1px solid var(--line); }
   cursor: pointer;
 }
 .registration output:empty { display: none; }
+.registration .hint { color: var(--rust); display: block; }
+.registration [aria-invalid="true"] { outline: 2px solid var(--rust); }
+.registration button:disabled { opacity: .65; cursor: wait; }
